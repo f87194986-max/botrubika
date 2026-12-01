@@ -1,0 +1,174 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>پنل ربات‌ساز روبیکا</title>
+<link href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@400;700;900&display=swap" rel="stylesheet">
+<style>
+:root{--b:#1e6bff;--b2:#0a3cff}
+*{box-sizing:border-box}
+body{margin:0;background:#000;color:#e8f0ff;font-family:Vazirmatn,Tahoma,sans-serif;min-height:100vh;overflow-x:hidden}
+.orb{position:fixed;border-radius:50%;filter:blur(90px);z-index:-1;opacity:.5;animation:fl 9s ease-in-out infinite alternate}
+.o1{width:380px;height:380px;background:var(--b2);top:-120px;right:-100px}
+.o2{width:320px;height:320px;background:var(--b);bottom:-120px;left:-90px;animation-delay:-4s}
+@keyframes fl{to{transform:translate(40px,30px) scale(1.15)}}
+.wrap{max-width:900px;margin:0 auto;padding:14px}
+.c{display:flex;align-items:center;justify-content:center;min-height:100vh}
+.glass{background:rgba(20,45,120,.2);backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);border:1px solid rgba(70,130,255,.35);border-radius:20px;padding:18px;box-shadow:0 0 30px rgba(30,107,255,.2),inset 0 0 20px rgba(255,255,255,.03);margin-bottom:14px}
+.login{width:100%;max-width:380px}
+h1,h2,h3{margin:.3em 0;text-shadow:0 0 18px rgba(30,107,255,.8)}
+input,textarea{width:100%;background:rgba(0,10,40,.6);border:1px solid rgba(70,130,255,.4);color:#fff;border-radius:12px;padding:11px;margin:5px 0;font-family:inherit;font-size:14px;outline:none}
+input:focus,textarea:focus{border-color:var(--b);box-shadow:0 0 14px rgba(30,107,255,.6)}
+textarea{min-height:70px;resize:vertical}
+.btn{background:linear-gradient(135deg,var(--b),var(--b2));border:0;color:#fff;border-radius:13px;padding:10px 16px;font-family:inherit;font-weight:700;cursor:pointer;box-shadow:0 0 16px rgba(30,107,255,.6);transition:.2s}
+.btn:active{transform:scale(.96)}
+.ghost{background:rgba(30,107,255,.15);border:1px solid var(--b);box-shadow:none}
+.red{background:linear-gradient(135deg,#ff3b5c,#b0002a);box-shadow:0 0 14px rgba(255,59,92,.5)}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.top{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px}
+.tabs{display:flex;gap:6px;overflow-x:auto;padding-bottom:6px;margin-bottom:10px}
+.tabs button{white-space:nowrap}
+.tabs .on{background:linear-gradient(135deg,var(--b),var(--b2));box-shadow:0 0 16px var(--b)}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:12px}
+.card{cursor:pointer;transition:.25s}.card:hover{transform:translateY(-4px);box-shadow:0 0 34px rgba(30,107,255,.55)}
+.vip{background:linear-gradient(135deg,#ffd35a,#ff9d00);color:#000;border-radius:8px;padding:2px 9px;font-size:12px;font-weight:900}
+.item{border:1px solid rgba(70,130,255,.3);border-radius:14px;padding:10px;margin:8px 0;background:rgba(0,0,0,.35)}
+table{width:100%;border-collapse:collapse;font-size:13px}
+td,th{padding:8px;border-bottom:1px solid rgba(70,130,255,.25);text-align:right}
+.muted{opacity:.65;font-size:13px}
+.lock{text-align:center;padding:30px}
+</style>
+</head>
+<body>
+<div class="orb o1"></div><div class="orb o2"></div>
+<div id="R"></div>
+<script>
+let T = localStorage.t || '', me = null, bots = [], cur = null, tab = 'bots', abots = [];
+const $ = s => document.querySelector(s), R = $('#R');
+const e = s => String(s ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const dt = t => t ? new Date(t).toLocaleString('fa-IR') : '-';
+
+async function A(p, m = 'GET', b) {
+  const r = await fetch('/api/' + p, { method: m, headers: { 'Content-Type': 'application/json', 'x-token': T }, body: b ? JSON.stringify(b) : undefined });
+  const j = await r.json();
+  if (r.status == 401) { T = ''; localStorage.t = ''; me = null; V(); throw 0; }
+  if (j.error) { alert(j.error); throw 0; }
+  return j;
+}
+async function init() { if (T) try { me = (await A('me')).user; await load(); return; } catch {} V(); }
+async function auth(m) {
+  const j = await A(m, 'POST', { username: $('#u').value, password: $('#p').value });
+  T = j.token; localStorage.t = T; me = j.user; await load();
+}
+function logout() { T = ''; localStorage.t = ''; me = null; V(); }
+async function load() { bots = (await A('bots')).bots; cur = null; tab = 'bots'; V(); }
+async function addBot() { await A('bots', 'POST', { token: $('#tk').value }); await load(); }
+async function openBot(id) { cur = (await A('bots/' + id)).bot; tab = 'info'; V(); }
+async function reloadBot() { const t = tab; cur = (await A('bots/' + cur.id)).bot; tab = t; V(); }
+function setTab(t) { tab = t; V(); }
+async function nav(t) {
+  if (t == 'bots') return load();
+  if (t == 'admin') { abots = (await A('admin/bots')).bots; }
+  cur = null; tab = t; V();
+}
+async function saveBot() {
+  await A('bots/' + cur.id, 'PUT', { welcome: cur.welcome, buttons: cur.buttons, commands: cur.commands, supportEnabled: cur.supportEnabled });
+  alert('✅ ذخیره شد');
+}
+async function delBot() { if (confirm('ربات حذف شود؟')) { await A('bots/' + cur.id, 'DELETE'); load(); } }
+function addBtn() { cur.buttons.push({ text: '', reply: '' }); V(); }
+function delBtn(i) { cur.buttons.splice(i, 1); V(); }
+function addCmd() { cur.commands.push({ command: '', desc: '', reply: '' }); V(); }
+function delCmd(i) { cur.commands.splice(i, 1); V(); }
+async function toggleSup(v) { cur.supportEnabled = v; await saveBot(); V(); }
+async function sendBC() {
+  const t = $('#bc').value; if (!t) return;
+  const j = await A('bots/' + cur.id + '/broadcast', 'POST', { text: t }); alert('ارسال شد به ' + j.sent + ' کاربر');
+}
+async function replyT(i) {
+  const t = cur.tickets[i], text = $('#r' + i).value; if (!text) return;
+  await A('bots/' + cur.id + '/reply', 'POST', { chat_id: t.chat, text, ticket: t.id }); await reloadBot();
+}
+async function setVip(id, v) { await A('admin/vip', 'POST', { id, vip: v }); abots = (await A('admin/bots')).bots; V(); }
+async function adminBC() {
+  const t = $('#abc').value; if (!t || !confirm('برای همه کاربران همه ربات‌ها ارسال شود؟')) return;
+  const j = await A('admin/broadcast', 'POST', { text: t }); alert('ارسال شد به ' + j.sent + ' کاربر');
+}
+
+function V() {
+  if (!me) {
+    R.innerHTML = `<div class="wrap c"><div class="glass login"><h1>🤖 پنل ربات‌ساز روبیکا</h1>
+    <p class="muted">وارد شوید یا ثبت‌نام کنید</p>
+    <input id="u" placeholder="نام کاربری (انگلیسی)"><input id="p" type="password" placeholder="رمز عبور">
+    <div class="row"><button class="btn" onclick="auth('login')">ورود</button><button class="btn ghost" onclick="auth('register')">ثبت‌نام</button></div></div></div>`;
+    return;
+  }
+  let h = `<div class="wrap"><div class="glass top"><h3>👋 ${e(me.username)}</h3><div class="row">
+    <button class="btn ghost" onclick="nav('bots')">🤖 ربات‌ها</button>
+    ${me.admin ? `<button class="btn ghost" onclick="nav('admin')">👑 مدیریت</button>` : ''}
+    <button class="btn red" onclick="logout()">خروج</button></div></div>`;
+
+  if (tab == 'bots') {
+    h += `<div class="glass"><h3>➕ ساخت ربات جدید</h3><p class="muted">توکن ربات را از بات فادر روبیکا بگیرید و اینجا وارد کنید.</p>
+      <input id="tk" placeholder="توکن ربات"><button class="btn" onclick="addBot()">افزودن ربات</button></div>
+      <div class="grid">${bots.map(b => `<div class="glass card" onclick="openBot('${b.id}')">
+        <h3>${e(b.info.bot_title || 'ربات')} ${b.vip ? '<span class="vip">VIP</span>' : ''}</h3>
+        <div class="muted">@${e(b.info.username || '')}</div></div>`).join('') || '<p class="muted">هنوز رباتی ندارید.</p>'}</div>`;
+  } else if (tab == 'admin') {
+    h += `<div class="glass"><h3>📢 ارسال پیام به همه ربات‌ها</h3><textarea id="abc" placeholder="متن پیام"></textarea>
+      <button class="btn" onclick="adminBC()">ارسال به همه</button></div>
+      <div class="glass"><h3>👑 همه ربات‌ها</h3><table><tr><th>ربات</th><th>مالک</th><th>کاربران</th><th>VIP</th></tr>
+      ${abots.map(b => `<tr><td>${e(b.info.bot_title || b.id)}</td><td>${e(b.owner)}</td><td>${b.users}</td>
+      <td><button class="btn ${b.vip ? 'red' : ''}" onclick="setVip('${b.id}',${!b.vip})">${b.vip ? 'غیرفعال' : 'فعال‌سازی'}</button></td></tr>`).join('')}</table></div>`;
+  } else if (cur) {
+    const tabs = [['info', 'ℹ️ اطلاعات'], ['buttons', '🔘 دکمه‌ها'], ['commands', '⌨️ دستورات'], ['users', '👥 کاربران'], ['support', '🎧 پشتیبانی'], ['bc', '📢 پیام همگانی'], ['buy', '💎 خرید VIP']];
+    h += `<div class="glass"><div class="top"><h2>${e(cur.info.bot_title || 'ربات')} ${cur.vip ? '<span class="vip">VIP</span>' : ''}</h2>
+      <button class="btn red" onclick="delBot()">حذف</button></div></div>
+      <div class="tabs">${tabs.map(t => `<button class="btn ghost ${tab == t[0] ? 'on' : ''}" onclick="setTab('${t[0]}')">${t[1]}</button>`).join('')}</div>`;
+    const lock = `<div class="glass lock"><h2>🔒</h2><p>این بخش مخصوص ربات‌های VIP است.<br>برای فعال‌سازی به تب «💎 خرید VIP» بروید.</p></div>`;
+    if (tab == 'info') {
+      h += `<div class="glass"><p>🆔 <b>${e(cur.info.bot_id)}</b></p><p>🔗 @${e(cur.info.username || '')}</p>
+        <p class="muted">${e(cur.info.description || '')}</p><h3>پیام خوش‌آمد (/start)</h3>
+        <textarea oninput="cur.welcome=this.value">${e(cur.welcome)}</textarea><button class="btn" onclick="saveBot()">💾 ذخیره</button></div>`;
+    } else if (tab == 'buttons') {
+      h += `<div class="glass"><h3>دکمه‌های ساده</h3><p class="muted">این دکمه‌ها پایین چت ربات (جای کیبورد) نمایش داده می‌شوند.</p>${cur.buttons.map((x, i) => `<div class="item">
+        <input placeholder="متن دکمه" value="${e(x.text)}" oninput="cur.buttons[${i}].text=this.value">
+        <textarea placeholder="پاسخ ربات هنگام کلیک" oninput="cur.buttons[${i}].reply=this.value">${e(x.reply)}</textarea>
+        <button class="btn red" onclick="delBtn(${i})">حذف</button></div>`).join('')}
+        <div class="row"><button class="btn ghost" onclick="addBtn()">➕ دکمه جدید</button><button class="btn" onclick="saveBot()">💾 ذخیره</button></div></div>`;
+    } else if (tab == 'commands') {
+      h += `<div class="glass"><h3>دستورات</h3>${cur.commands.map((x, i) => `<div class="item">
+        <input placeholder="دستور (مثلاً help)" value="${e(x.command)}" oninput="cur.commands[${i}].command=this.value">
+        <input placeholder="توضیح کوتاه" value="${e(x.desc)}" oninput="cur.commands[${i}].desc=this.value">
+        <textarea placeholder="پاسخ ربات" oninput="cur.commands[${i}].reply=this.value">${e(x.reply)}</textarea>
+        <button class="btn red" onclick="delCmd(${i})">حذف</button></div>`).join('')}
+        <div class="row"><button class="btn ghost" onclick="addCmd()">➕ دستور جدید</button><button class="btn" onclick="saveBot()">💾 ذخیره</button></div></div>`;
+    } else if (tab == 'users') {
+      h += `<div class="glass"><h3>👥 کاربران (${cur.users.length})</h3><div style="overflow-x:auto"><table><tr><th>شناسه</th><th>پیام‌ها</th><th>اولین بار</th><th>آخرین فعالیت</th></tr>
+        ${cur.users.map(u => `<tr><td>${e(u.id)}</td><td>${u.count}</td><td>${dt(u.first)}</td><td>${dt(u.last)}</td></tr>`).join('')}</table></div></div>`;
+    } else if (tab == 'support') {
+      h += !cur.vip ? lock : `<div class="glass"><div class="row"><h3>🎧 پشتیبانی</h3>
+        <button class="btn ${cur.supportEnabled ? 'red' : ''}" onclick="toggleSup(${!cur.supportEnabled})">${cur.supportEnabled ? 'غیرفعال کردن دکمه' : 'فعال کردن دکمه پشتیبانی'}</button></div>
+        ${cur.tickets.slice().map((t, i) => [t, i]).reverse().map(([t, i]) => `<div class="item"><div class="muted">کاربر ${e(t.chat)} • ${dt(t.time)}</div>
+        <p>${e(t.text)}</p>${t.replies.map(r => `<p class="muted">↩️ ${e(r.text)}</p>`).join('')}
+        <input id="r${i}" placeholder="پاسخ..."><button class="btn" onclick="replyT(${i})">ارسال پاسخ</button></div>`).join('') || '<p class="muted">پیامی نیست.</p>'}</div>`;
+    } else if (tab == 'bc') {
+      h += !cur.vip ? lock : `<div class="glass"><h3>📢 پیام همگانی به کاربران این ربات</h3><textarea id="bc" placeholder="متن پیام"></textarea>
+        <button class="btn" onclick="sendBC()">ارسال</button></div>`;
+    } else if (tab == 'buy') {
+      h += `<div class="glass lock"><h2>💎 خرید VIP</h2>
+        ${cur.vip ? '<p><span class="vip">VIP</span> ربات شما هم‌اکنون VIP است ✅</p>' : ''}
+        <p>امکانات VIP: پشتیبانی داخل ربات، پیام همگانی به کاربران ربات</p>
+        <p>برای خرید یا فعال‌سازی VIP داخل روبیکا به این آیدی پیام بدهید:</p>
+        <h2 dir="ltr" style="color:#4d8dff">@ADMIN_PANEL_RUBIKA</h2>
+        <a class="btn" style="display:inline-block;text-decoration:none" href="https://rubika.ir/ADMIN_PANEL_RUBIKA" target="_blank">📩 پیام در روبیکا</a>
+        <p class="muted">بعد از پرداخت، ادمین VIP را برای ربات شما فعال می‌کند.</p></div>`;
+    }
+  }
+  R.innerHTML = h + '</div>';
+}
+init();
+</script>
+</body>
+</html>
